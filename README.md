@@ -23,6 +23,25 @@ scripts/eval.mjs          live benchmark -> docs/EVAL.md
 ```
 Pure logic lives in `supabase/functions/_shared/` and is unit-tested with Vitest.
 
+## Pull request bot
+RepoIntel can comment on pull requests in any repository. Add `.github/workflows/repointel.yml`:
+```yaml
+name: RepoIntel
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: aryan9-6-5/RepoIntel@main
+        # Optional AI suggestions. Changed code is sent to Groq, so leave this out for private code.
+        # with:
+        #   groq-api-key: ${{ secrets.GROQ_API_KEY }}
+```
+It checks only the lines the pull request adds, keeps one comment up to date, and stays silent when it finds nothing. It never runs the pull request's code, never repeats a line that may hold a password, and marks AI suggestions as not verified. The five pattern checks are aimed at JavaScript and TypeScript. AI suggestions are often wrong on real code (22% to 28% were right in `docs/EVAL-REAL.md` and the held-out test), which is why they are off by default. Pull requests from forks get the result in the run summary instead of a comment.
+
 ## Setup
 Requirements: Node 20+, a free Groq API key, the Vercel CLI, Docker (only for patch verification).
 ```bash

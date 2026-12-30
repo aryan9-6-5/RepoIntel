@@ -22,6 +22,11 @@ const RULES: { rule: string; title: string; severity: Severity; re: RegExp; why:
   { rule: 'loose-equality-null', title: 'Assignment in condition', severity: 'low', re: /\bif\s*\(\s*[A-Za-z_$][\w$.]*\s=\s[^=]/, why: 'Single "=" inside an if condition is usually a typo for a comparison.', repro: 'Run the branch with a value that makes the assignment truthy and falsy and compare against the intended comparison.' },
 ];
 
+/** True when a line looks like it holds a password or key, so callers can avoid repeating or sending it. */
+export function mayHoldSecret(line: string): boolean {
+  return RULES.some((r) => r.rule === 'hardcoded-secret' && r.re.test(line));
+}
+
 /** Deterministic, line-accurate pattern checks. Findings are patterns, not proven exploitable bugs. */
 export function staticChecks(text: string): Finding[] {
   const out: Finding[] = [];

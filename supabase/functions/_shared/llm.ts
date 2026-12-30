@@ -99,7 +99,9 @@ export function chatError(r: Extract<ChatResult, { ok: false }>): { status: numb
 export class Memo<T> {
   private done = new Map<string, { v: T; exp: number }>();
   private flying = new Map<string, Promise<{ value: T; cacheable: boolean }>>();
-  constructor(private ttlMs: number, private max = 200) {}
+  private ttlMs: number;
+  private max: number;
+  constructor(ttlMs: number, max = 200) { this.ttlMs = ttlMs; this.max = max; } // plain fields: Node can run this file as it is
   async get(key: string, compute: () => Promise<{ value: T; cacheable: boolean }>, now = Date.now()): Promise<{ value: T; cached: boolean }> {
     const hit = this.done.get(key);
     if (hit && hit.exp > now) return { value: hit.v, cached: true };

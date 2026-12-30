@@ -41,3 +41,6 @@ llama-3.3-70b-versatile returned 404 model_not_found for the project's key; avai
 Context: the free Supabase project was paused for inactivity and every import on the live site failed.
 Decision: run the same handlers as Vercel functions in the site's own project, which is not paused when idle. The browser does the work that needs no key when the server cannot. Supabase is no longer needed.
 Cost: the shared Postgres rate-limit counter is gone, so limits are per server instance.
+
+## ADR-010 - The pull request bot is a GitHub Action, not a GitHub App (2026-12-30) - FINAL
+An App needs a registered identity, a private key and a public webhook that someone has to look after. An Action uses the token GitHub already gives each run, stores nothing and costs nothing. It uses `pull_request`, never `pull_request_target`, so code from a fork cannot reach secrets.

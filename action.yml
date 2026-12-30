@@ -1,0 +1,16 @@
+name: RepoIntel review
+description: Comments on a pull request with risky patterns, and optionally AI suggestions, in the lines it adds.
+author: aryan9-6-5
+branding:
+  icon: search
+  color: green
+inputs:
+  github-token:
+    description: Used to read the pull request and write one comment.
+    default: ${{ github.token }}
+  groq-api-key:
+    description: Optional. With it, changed code is also sent to Groq for AI suggestions, which are marked as not verified.
+    required: false
+runs:
+  using: node24
+  main: action/review.ts
