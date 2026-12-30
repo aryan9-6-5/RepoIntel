@@ -5,14 +5,11 @@
 //  line hit       : a returned snippet from that file covers the definition line
 //  Q&A correctness: answer has >=1 verified citation AND some cited range overlaps the definition's neighborhood (+-30 lines)
 // Writes docs/EVAL-UNSEEN.md. Live HEAD may have moved since the dataset commit; this is recorded, not hidden.
+import { API_BASE } from './backend.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
-const env = Object.fromEntries(
-  readFileSync(join(root, '.env'), 'utf8').split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l))
-    .map((l) => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1).replace(/^"|"$/g, '')]; }),
-);
 const QA_PER_REPO = Number(process.argv[2] ?? 4);
 const DATASET = process.argv[3] ?? 'eval/unseen/queries.json';
 const REPORT = process.argv[4] ?? 'docs/EVAL-UNSEEN.md';
@@ -23,9 +20,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function call(body) {
   for (let t = 0; t < 4; t++) {
-    const r = await fetch(`${env.VITE_SUPABASE_URL}/functions/v1/repo-query`, {
+    const r = await fetch(`${API_BASE}/repo-query`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${env.VITE_SUPABASE_PUBLISHABLE_KEY}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
     const d = await r.json().catch(() => ({}));

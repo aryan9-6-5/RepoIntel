@@ -2,23 +2,20 @@
 // A/B: does import context improve bug localization on cross-file bugs? Usage: node scripts/eval-context.mjs [runs=4]
 // Fixtures with a "context" list in eval/fixtures/manifest.json; each run analyzes the target file WITH and WITHOUT context.
 // Localization only (+-1 line of the seeded bug). Writes docs/EVAL-CONTEXT.md.
+import { API_BASE } from './backend.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
-const env = Object.fromEntries(
-  readFileSync(join(root, '.env'), 'utf8').split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l))
-    .map((l) => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1).replace(/^"|"$/g, '')]; }),
-);
 const runs = Number(process.argv[2] ?? 4);
 const fixtures = JSON.parse(readFileSync(join(root, 'eval/fixtures/manifest.json'), 'utf8')).filter((f) => f.context?.length);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function analyze(body) {
   for (let t = 0; t < 4; t++) {
-    const r = await fetch(`${env.VITE_SUPABASE_URL}/functions/v1/repo-analyze`, {
+    const r = await fetch(`${API_BASE}/repo-analyze`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${env.VITE_SUPABASE_PUBLISHABLE_KEY}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
     const d = await r.json().catch(() => ({}));

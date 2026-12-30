@@ -36,3 +36,8 @@ Per-query: tree -> path ranking -> raw fetch at pinned commit -> chunk -> keywor
 
 ## ADR-008 - Groq model gpt-oss-120b (2026-10-19) - PROVISIONAL
 llama-3.3-70b-versatile returned 404 model_not_found for the project's key; available: gpt-oss-120b/20b, qwen3.8-27b, allam-2-7b. Chose openai/gpt-oss-120b; `reasoning_effort: "low"` + larger max_tokens needed so JSON output isn't starved by reasoning tokens. Model id is repeated in each function (single constant is a later cleanup).
+
+## ADR-009 - The API runs on Vercel, not Supabase (2026-12-30) - FINAL
+Context: the free Supabase project was paused for inactivity and every import on the live site failed.
+Decision: run the same handlers as Vercel functions in the site's own project, which is not paused when idle. The browser does the work that needs no key when the server cannot. Supabase is no longer needed.
+Cost: the shared Postgres rate-limit counter is gone, so limits are per server instance.

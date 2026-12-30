@@ -1,12 +1,9 @@
 #!/usr/bin/env node
 // Live benchmark against the deployed functions. Usage: node scripts/eval.mjs [owner/repo]
-// Reads VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY from .env (never printed). Writes docs/EVAL.md.
+// Calls the live API (or API_BASE). Writes docs/EVAL.md.
+import { API_BASE } from './backend.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const env = Object.fromEntries(
-  readFileSync(new URL('../.env', import.meta.url), 'utf8').split(/\r?\n/)
-    .filter((l) => /^[A-Z_]+=/.test(l)).map((l) => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1).replace(/^"|"$/g, '')]; }),
-);
 // Ground truth (verified by reading the files): query -> file that must appear among retrieved snippets.
 const TARGETS = [
   {
@@ -45,9 +42,9 @@ const TARGETS = [
 
 async function call(name, body) {
   const t = Date.now();
-  const r = await fetch(`${env.VITE_SUPABASE_URL}/functions/v1/${name}`, {
+  const r = await fetch(`${API_BASE}/${name}`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${env.VITE_SUPABASE_PUBLISHABLE_KEY}`, 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
   return { status: r.status, ms: Date.now() - t, data: await r.json().catch(() => ({})) };

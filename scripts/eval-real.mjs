@@ -2,16 +2,13 @@
 // Real-bug localization benchmark. Usage: node scripts/eval-real.mjs [runs=2] [dataset.json] [report.md]
 // Cases: eval/real-bugs.json (frozen real fix commits). The model sees the PRE-fix file only; a case is
 // "localized" when a finding lands within +-TOL lines of a line the real fix changed. Writes docs/EVAL-REAL.md.
+import { API_BASE } from './backend.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const TOL = 3;
 const NON_BUG_MSG = /lint|typo|mypy|\bdocs?\b|ci skip|python_requires|\bsemi\b|\bXO\b/i;
 const NON_BUG_PATH = /(eslintrc|sandbox|benchmark|build-site|setup\.py|(^|\/)scripts\/)/i;
 
-const env = Object.fromEntries(
-  readFileSync(new URL('../.env', import.meta.url), 'utf8').split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l))
-    .map((l) => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1).replace(/^"|"$/g, '')]; }),
-);
 const DATASET = process.argv[3] ?? 'eval/real-bugs.json';
 const REPORT = process.argv[4] ?? 'docs/EVAL-REAL.md';
 const all = JSON.parse(readFileSync(new URL(`../${DATASET}`, import.meta.url), 'utf8'));
@@ -23,9 +20,9 @@ const PACE = Number(process.env.EVAL_PACE_MS ?? 60_000);
 
 async function analyze(body) {
   for (let t = 0; t < 4; t++) {
-    const r = await fetch(`${env.VITE_SUPABASE_URL}/functions/v1/repo-analyze`, {
+    const r = await fetch(`${API_BASE}/repo-analyze`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${env.VITE_SUPABASE_PUBLISHABLE_KEY}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
     const d = await r.json().catch(() => ({}));

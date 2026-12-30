@@ -6,16 +6,13 @@
 // Then for the model's top-K findings (by severity, then model order; NOT chosen using ground truth):
 //   repo-analyze -> repo-patch (inline parent file) -> apply -> run tests. Success = tests pass (pass@K); pass@1 = first candidate.
 // Untrusted code runs ONLY in Docker (install with --ignore-scripts, tests with --network none). Host does git fetch/checkout only.
+import { API_BASE } from './backend.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
-const env = Object.fromEntries(
-  readFileSync(join(root, '.env'), 'utf8').split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l))
-    .map((l) => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1).replace(/^"|"$/g, '')]; }),
-);
 const MAX = Number(process.argv[2] ?? 8);
 const K = Number(process.argv[3] ?? 3);
 const NON_BUG_MSG = /lint|typo|mypy|\bdocs?\b|ci skip|python_requires|\bsemi\b|\bXO\b|fix\(test\)/i; // fix(test) = a test-only fix, not a runtime bug
@@ -29,9 +26,9 @@ const SEV = { high: 0, medium: 1, low: 2 };
 
 async function fn(name, body) {
   for (let t = 0; t < 4; t++) {
-    const r = await fetch(`${env.VITE_SUPABASE_URL}/functions/v1/${name}`, {
+    const r = await fetch(`${API_BASE}/${name}`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${env.VITE_SUPABASE_PUBLISHABLE_KEY}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
     const d = await r.json().catch(() => ({}));

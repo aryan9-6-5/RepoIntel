@@ -5,14 +5,11 @@
 //  * every verified citation range exists inside a returned snippet and inside the real file
 //  * the patch is "proposed-unverified" and its diff applies cleanly to the real file
 // Paced under the 20 req/min limiter. Exit code 1 on any failed assertion. Writes docs/E2E-SMOKE.md.
+import { API_BASE } from './backend.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
-const env = Object.fromEntries(
-  readFileSync(join(root, '.env'), 'utf8').split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l))
-    .map((l) => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1).replace(/^"|"$/g, '')]; }),
-);
 const REPO = process.argv[2] ?? 'jshttp/cookie';
 const FILE = process.argv[3] ?? 'src/index.ts';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -25,9 +22,9 @@ async function fn(name, body, wait = 3500) {
   await sleep(wait);
   for (let t = 0; t < 3; t++) {
     const t0 = Date.now();
-    const r = await fetch(`${env.VITE_SUPABASE_URL}/functions/v1/${name}`, {
+    const r = await fetch(`${API_BASE}/${name}`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${env.VITE_SUPABASE_PUBLISHABLE_KEY}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
     const d = await r.json().catch(() => ({}));

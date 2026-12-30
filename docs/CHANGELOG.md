@@ -31,3 +31,5 @@
 - When Supabase cannot be reached (a paused free project broke every import on the live site), `src/lib/localBackend.ts` runs import, overview, keyword search and pattern checks in the browser with the same shared code. AI features say they are offline.
 - One name everywhere: RepoIntel (was RepoPilot in docs and GitHub Repo Explorer on the page). Removed placeholder social tags that pointed at a missing image.
 - CI: type-check, lint, unit tests and build on every push and pull request.
+- The API moved from Supabase to Vercel functions (ADR-009). The page no longer loads the Supabase client.
+- GitHub's hourly limit no longer blocks imports: the file list falls back to jsDelivr's public mirror.

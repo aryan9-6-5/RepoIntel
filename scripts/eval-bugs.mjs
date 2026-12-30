@@ -2,25 +2,22 @@
 // Bug-finding + patch benchmark on eval/fixtures (seeded bugs, real tests). Usage: node scripts/eval-bugs.mjs [runs=1]
 // Calls the deployed repo-analyze / repo-patch functions with inline content, then verifies patches in the Docker sandbox.
 // Writes docs/EVAL-BUGS.md. Requires Docker and .env (never printed).
+import { API_BASE } from './backend.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
-const env = Object.fromEntries(
-  readFileSync(join(root, '.env'), 'utf8').split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l))
-    .map((l) => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1).replace(/^"|"$/g, '')]; }),
-);
 const runs = Number(process.argv[2] ?? 1);
 const manifest = JSON.parse(readFileSync(join(root, 'eval/fixtures/manifest.json'), 'utf8'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function call(name, body, tries = 4) {
   for (let t = 0; t < tries; t++) {
-    const r = await fetch(`${env.VITE_SUPABASE_URL}/functions/v1/${name}`, {
+    const r = await fetch(`${API_BASE}/${name}`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${env.VITE_SUPABASE_PUBLISHABLE_KEY}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
     const data = await r.json().catch(() => ({}));
