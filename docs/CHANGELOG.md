@@ -33,3 +33,7 @@
 - CI: type-check, lint, unit tests and build on every push and pull request.
 - The API moved from Supabase to Vercel functions (ADR-009). The page no longer loads the Supabase client.
 - GitHub's hourly limit no longer blocks imports: the file list falls back to jsDelivr's public mirror.
+
+## 2026-12-30 - Pull request bot
+- New GitHub Action (`action.yml`, `action/review.ts`, `_shared/review.ts`): one comment with pattern matches, and optional AI suggestions, on added lines only.
+- `Memo` in `llm.ts` uses plain fields so Node can run the file without a build.

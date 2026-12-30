@@ -39,7 +39,7 @@ function isSafePath(path: string): boolean {
   return !path.split('/').some((seg) => seg === '..' || seg === '');
 }
 
-function isEligible(path: string): boolean {
+export function isEligible(path: string): boolean {
   const segs = path.split('/');
   const name = segs[segs.length - 1].toLowerCase();
   if (segs.slice(0, -1).some((s) => EXCLUDED_DIRS.has(s.toLowerCase()))) return false;

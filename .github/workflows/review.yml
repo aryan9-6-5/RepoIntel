@@ -1,0 +1,16 @@
+name: RepoIntel review
+
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4 # only because this repository is the action itself
+      - uses: ./
+        with:
+          groq-api-key: ${{ secrets.GROQ_API_KEY }}
