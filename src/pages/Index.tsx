@@ -195,18 +195,18 @@ export default function Index() {
             <ThemeToggle />
           </div>
           {analyzeRepo ? (
-            <h1 className="sr-only">GitHub Repo Explorer</h1>
+            <h1 className="sr-only">RepoIntel</h1>
           ) : (
             <div className="text-center mb-10">
               <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 mb-6 animate-pulse-glow">
                 <Github className="w-8 h-8 text-primary" />
               </div>
               <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold mb-4">
-                <span className="text-primary">GitHub</span> Repo Explorer
+                <span className="text-primary">Repo</span>Intel
               </h1>
               <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-                Discover and explore public repositories from any GitHub profile,
-                or paste owner/repo to analyze its source code.
+                Ask a public GitHub repository how it works and check the answer against the exact lines.
+                Paste owner/repo, or search a profile.
               </p>
             </div>
           )}

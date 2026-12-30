@@ -1,4 +1,4 @@
-# RepoPilot final checklist (2026-10-21)
+# RepoIntel final checklist (2026-10-21)
 
 Status words: PASS = criterion met and verified with evidence; PARTIAL = built but limited or only partly verified; BLOCKED = needs an owner action. Percentages are my estimates; numbers in the evidence column were measured. DEV = data used while fixing; HELD-OUT = not tuned on.
 

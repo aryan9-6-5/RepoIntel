@@ -31,7 +31,7 @@ export async function loadSource(
   const ref = typeof body.repo === 'string' ? parseRepoRef(body.repo) : null;
   if (!ref) return { ok: false, status: 400, error: 'Provide repo as owner/repo.' };
   const ing = await ingestRepo(ref, doFetch, token, cache);
-  if (!ing.ok) return { ok: false, status: ing.code === 'not_found' ? 404 : ing.code === 'rate_limited' ? 429 : 413, error: ing.message };
+  if (ing.ok === false) return { ok: false, status: ing.code === 'not_found' ? 404 : ing.code === 'rate_limited' ? 429 : 413, error: ing.message };
   if (!ing.files.some((x) => x.path === path)) return { ok: false, status: 404, error: 'File not found in the indexed set.' };
   const rawUrl = (p: string) => `https://raw.githubusercontent.com/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}/${ing.commitSha}/${p.split('/').map(encodeURIComponent).join('/')}`;
   const r = await doFetch(rawUrl(path));

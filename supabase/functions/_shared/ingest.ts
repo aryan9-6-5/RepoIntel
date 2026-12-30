@@ -45,7 +45,7 @@ export async function ingestRepo(ref: RepoRef, doFetch: FetchFn, token?: string,
 }
 
 async function ingestUncached(ref: RepoRef, doFetch: FetchFn, token?: string): Promise<IngestResult> {
-  const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'User-Agent': 'RepoPilot' };
+  const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'User-Agent': 'RepoIntel' };
   if (token) headers.Authorization = `Bearer ${token}`;
   const base = `${API}/repos/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}`;
 

@@ -26,3 +26,8 @@
 - Retrieval: prefix matching, tests/changelogs deprioritized, sublinear scoring (benchmark 10/12 -> 12/12, tuned on the benchmark).
 - Inline `content` mode for repo-analyze/repo-patch; `verify-patch.mjs --local`; eval/fixtures + scripts/eval-bugs.mjs; multi-repo scripts/eval.mjs; docs/EVAL-BUGS.md, docs/SECURITY.md.
 - Dependencies: Vite 6, Vitest 4, @swc/core pinned 1.13.5; audit 16 -> 11.
+
+## 2026-12-30 - Works when the backend is down, one name, CI
+- When Supabase cannot be reached (a paused free project broke every import on the live site), `src/lib/localBackend.ts` runs import, overview, keyword search and pattern checks in the browser with the same shared code. AI features say they are offline.
+- One name everywhere: RepoIntel (was RepoPilot in docs and GitHub Repo Explorer on the page). Removed placeholder social tags that pointed at a missing image.
+- CI: type-check, lint, unit tests and build on every push and pull request.

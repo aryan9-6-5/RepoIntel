@@ -1,11 +1,11 @@
-# RepoPilot
+# RepoIntel
 
 AI codebase-intelligence assistant for **public GitHub repositories**. It retrieves real source, answers questions with
 line-level citations that are verified against the retrieved code, flags likely bugs (clearly labeling what is a pattern
 match versus an unverified model hypothesis), proposes minimal patches as reviewable diffs, and verifies patches only inside
 an isolated local Docker sandbox. It never applies, commits or pushes anything on its own.
 
-Live demo: https://repointel-rho.vercel.app (free tier: AI answers are rate limited).
+Live demo: https://repointel-rho.vercel.app (free tier: AI answers are rate limited). If the Supabase backend is paused or unreachable, importing, browsing, keyword code search, dependency overview and pattern checks run in the browser instead, and the page says that AI answers are offline.
 
 It evolved from GitHub Profile Explorer; it is one page: search a profile and click Analyze on a repository (or type `owner/repo` in the search box) to open the code analysis in place. `/?analyze=owner/repo` is a shareable link, and old `/import?repo=` links redirect to it.
 

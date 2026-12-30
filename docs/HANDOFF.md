@@ -2,7 +2,7 @@
 
 Updated: 2026-10-21 (release deployed and verified; commits local, not pushed).
 
-1. **Objective:** RepoPilot (CLAUDE.md, PROJECT_PLAN.md). Live on Supabase project `hftgejaodmbmuvsqspon` (functions: summarize-repo, repo-ingest, repo-query, repo-analyze, repo-patch).
+1. **Objective:** RepoIntel (CLAUDE.md, PROJECT_PLAN.md). Live on Supabase project `hftgejaodmbmuvsqspon` (functions: summarize-repo, repo-ingest, repo-query, repo-analyze, repo-patch).
 2. **State:** see PROGRESS.md table. Everything is deployed except nothing needs deploying locally-only; `scripts/verify-patch.mjs` and `scripts/eval.mjs` run locally.
 3. **Decisions:** ADR-001..008 (DECISIONS.md). Key: stateless retrieval (ADR-007), model `openai/gpt-oss-120b` with `reasoning_effort: low` for JSON outputs (ADR-008).
 4. **Gotchas:** write code with regex/backslashes using the Write tool, not bash heredocs (backslashes get stripped). Docker bind mounts on Windows are slow; verify script mounts node_modules as a named volume. Never run untrusted repo code outside Docker.

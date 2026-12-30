@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, FileCode2, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { supabase } from '@/integrations/supabase/client';
+import { invokeBackend, readBackendError } from '@/lib/backend';
 import { parseRepoRef } from '../../supabase/functions/_shared/repoUrl';
 import type { Dependencies, Overview, TreeNode } from '../../supabase/functions/_shared/overview';
 import { CodeViewer } from '@/components/CodeViewer';
@@ -30,6 +30,8 @@ interface Answer {
   ms?: number;
   cached?: boolean;
   answer: string;
+  /** the AI service was offline: these are search matches, not a written answer */
+  searchOnly?: boolean;
   commitSha: string;
   snippets: { path: string; start: number; end: number; text: string }[];
   citations: { valid: string[]; invalid: string[]; grounded: boolean };
@@ -52,19 +54,6 @@ interface IngestSuccess {
   totalBytes: number;
 }
 
-async function readFunctionError(error: unknown): Promise<string> {
-  const ctx = (error as { context?: Response })?.context;
-  if (ctx && typeof ctx.json === 'function') {
-    try {
-      const body = await ctx.json();
-      if (typeof body?.error === 'string') return body.error;
-    } catch {
-      /* fall through */
-    }
-  }
-  return 'Could not import the repository. Please try again.';
-}
-
 export default function CodeAnalysis({ repo, onClose }: { repo: string; onClose: () => void }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +62,13 @@ export default function CodeAnalysis({ repo, onClose }: { repo: string; onClose:
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
   const [answer, setAnswer] = useState<Answer | null>(null);
+  const [offline, setOffline] = useState(false);
+
+  const invoke = async <T,>(name: string, body: Record<string, unknown>): Promise<T> => {
+    const { data, local } = await invokeBackend<T>(name, body);
+    setOffline(local);
+    return data;
+  };
 
   const ask = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,13 +76,9 @@ export default function CodeAnalysis({ repo, onClose }: { repo: string; onClose:
     setAnswer(null);
     setAsking(true);
     try {
-      const { data, error: fnError } = await supabase.functions.invoke('repo-query', {
-        body: { repo, query: question, ask: true },
-      });
-      if (fnError) throw fnError;
-      setAnswer(data as Answer);
+      setAnswer(await invoke<Answer>('repo-query', { repo, query: question, ask: true }));
     } catch (err) {
-      setError(await readFunctionError(err));
+      setError(await readBackendError(err));
     } finally {
       setAsking(false);
     }
@@ -96,15 +88,13 @@ export default function CodeAnalysis({ repo, onClose }: { repo: string; onClose:
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const call = async <T,>(name: string, body: object, label: string): Promise<T | null> => {
+  const call = async <T,>(name: string, body: Record<string, unknown>, label: string): Promise<T | null> => {
     setError(null);
     setBusy(label);
     try {
-      const { data, error: fnError } = await supabase.functions.invoke(name, { body });
-      if (fnError) throw fnError;
-      return data as T;
+      return await invoke<T>(name, body);
     } catch (err) {
-      setError(await readFunctionError(err));
+      setError(await readBackendError(err));
       return null;
     } finally {
       setBusy(null);
@@ -149,15 +139,13 @@ export default function CodeAnalysis({ repo, onClose }: { repo: string; onClose:
     }
     setLoading(true);
     try {
-      const { data, error: fnError } = await supabase.functions.invoke('repo-ingest', { body: { repo: targetRepo } });
-      if (fnError) throw fnError;
-      setResult(data as IngestSuccess);
+      setResult(await invoke<IngestSuccess>('repo-ingest', { repo: targetRepo }));
       setExplorer(null);
       setSelected(null);
       setHl(null);
       void loadOverview(false, targetRepo);
     } catch (err) {
-      setError(await readFunctionError(err));
+      setError(await readBackendError(err));
     } finally {
       setLoading(false);
     }
@@ -216,6 +204,12 @@ export default function CodeAnalysis({ repo, onClose }: { repo: string; onClose:
         </p>
       )}
 
+      {offline && result && (
+        <p role="status" className="rounded-md border border-border bg-secondary/50 p-3 text-sm text-muted-foreground">
+          The AI service is offline, so written answers, summaries and proposed fixes are unavailable. Browsing, code search and pattern checks run in your browser.
+        </p>
+      )}
+
       {result && (
         <>
           <form onSubmit={ask} className="flex gap-2">
@@ -238,7 +232,7 @@ export default function CodeAnalysis({ repo, onClose }: { repo: string; onClose:
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">
-                {answer.citations.grounded ? 'Citations verified against the code.' : 'No verified citations: treat as unsupported.'}
+                {answer.searchOnly ? 'Keyword matches, no AI involved.' : answer.citations.grounded ? 'Citations verified against the code.' : 'No verified citations: treat as unsupported.'}
                 {answer.citations.invalid.length > 0 && ` Ignored invalid: ${answer.citations.invalid.join(', ')}.`}
                 {' '}Commit {answer.commitSha.slice(0, 7)}
                 {answer.cached ? ', cached' : ''}{answer.ms != null ? `, ${answer.ms} ms` : ''}{answer.usage ? `, ${answer.usage.prompt + answer.usage.completion} tokens` : ''}.
@@ -294,7 +288,7 @@ export default function CodeAnalysis({ repo, onClose }: { repo: string; onClose:
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center gap-3">
-                  <Button size="sm" variant="outline" disabled={!!busy} onClick={() => loadOverview(true)}>
+                  <Button size="sm" variant="outline" disabled={!!busy || offline} onClick={() => loadOverview(true)}>
                     {busy === 'overview' ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : null}Generate architecture summary
                   </Button>
                   {explorer.summaryError && <p role="alert" className="text-xs text-red-700 dark:text-red-400">{explorer.summaryError}</p>}
@@ -337,7 +331,7 @@ export default function CodeAnalysis({ repo, onClose }: { repo: string; onClose:
                   <h3 className="font-semibold text-foreground">Findings in <span className="font-mono text-xs">{analysis.path}</span></h3>
                   {analysis.llmStatus !== 'ok' && (
                     <p role="status" className="text-xs text-amber-700 dark:text-amber-500">
-                      {analysis.llmStatus === 'error_429' ? 'AI analysis was rate limited by the free tier; only pattern checks ran. Try again in a minute.' : `AI analysis did not run (${analysis.llmStatus}); only pattern checks ran.`}
+                      {analysis.llmStatus === 'error_429' ? 'AI analysis was rate limited by the free tier; only pattern checks ran. Try again in a minute.' : analysis.llmStatus === 'offline' ? 'The AI service is offline; only pattern checks ran.' : `AI analysis did not run (${analysis.llmStatus}); only pattern checks ran.`}
                     </p>
                   )}
                   {analysis.findings.length === 0 && <p className="text-muted-foreground">No findings{analysis.llmStatus === 'ok' ? '' : ' from the checks that ran'}. This is not proof the file is bug-free.</p>}
@@ -353,9 +347,11 @@ export default function CodeAnalysis({ repo, onClose }: { repo: string; onClose:
                       {f.reproduction && (
                         <p className="text-xs text-muted-foreground"><span className="font-medium text-foreground">How to check: </span>{f.reproduction}</p>
                       )}
-                      <Button size="sm" variant="outline" disabled={!!busy} onClick={() => propose(f)}>
-                        {busy === `fix-${f.line}` ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Propose fix'}
-                      </Button>
+                      {!offline && (
+                        <Button size="sm" variant="outline" disabled={!!busy} onClick={() => propose(f)}>
+                          {busy === `fix-${f.line}` ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Propose fix'}
+                        </Button>
+                      )}
                     </div>
                   ))}
                 </div>

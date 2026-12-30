@@ -1,4 +1,4 @@
-# RepoPilot - Project Plan
+# RepoIntel - Project Plan
 
 Last updated: 2026-10-19 (Phase 0)
 

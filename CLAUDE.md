@@ -1,4 +1,4 @@
-# RepoPilot (evolution of GitHub Profile Explorer)
+# RepoIntel (evolution of GitHub Profile Explorer)
 
 AI codebase-intelligence and debugging assistant. Understand a real repository, investigate a real
 problem, return **evidence-backed** results (file paths + line numbers) a developer can verify.
