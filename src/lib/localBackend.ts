@@ -8,7 +8,7 @@ import { loadSource } from '../../supabase/functions/_shared/source.ts';
 
 /**
  * Runs the parts of the backend that need no secret key in the visitor's browser, with the same shared code the edge
- * functions use. Used only when the backend cannot be reached (for example a paused free-tier project), so importing,
+ * functions use. Used when the server cannot answer (it is down, has no AI key, or is rate limited by GitHub), so importing,
  * browsing, code search and pattern checks keep working. Anything that needs the AI model says that it is offline.
  */
 
@@ -31,6 +31,8 @@ type Body = Record<string, unknown>;
 
 export async function runLocally(name: string, body: Body, doFetch: FetchFn = browserFetch, trees: TtlCache<IngestResult> = cache): Promise<unknown> {
   if (name === 'repo-patch') throw new LocalBackendError(`${AI_OFFLINE} Proposing a fix needs it.`);
+
+  if (name === 'summarize-repo') throw new LocalBackendError(`${AI_OFFLINE} Summaries need it.`);
 
   if (name === 'repo-analyze') {
     const src = await loadSource(body, doFetch, undefined, trees);

@@ -2,7 +2,7 @@ import { GitHubUser } from '@/types/github';
 import { ExternalLink, Users, BookOpen, Calendar, Sparkles, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useState } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { invokeBackend, readBackendError } from '@/lib/backend';
 import { toast } from 'sonner';
 import { GitHubRepository } from '@/types/github';
 
@@ -23,33 +23,29 @@ export function UserProfile({ user, repositories }: UserProfileProps) {
   const generateProfileSummary = async () => {
     setLoadingSummary(true);
     try {
-      const { data, error } = await supabase.functions.invoke('summarize-repo', {
-        body: {
-          type: 'profile-summary',
-          profileData: {
-            user: {
-              login: user.login,
-              name: user.name,
-              bio: user.bio,
-              public_repos: user.public_repos,
-              followers: user.followers,
-            },
-            repositories: repositories.map(r => ({
-              name: r.name,
-              description: r.description,
-              language: r.language,
-              stargazers_count: r.stargazers_count,
-              topics: r.topics,
-            }))
-          }
+      const { data } = await invokeBackend<{ summary: string }>('summarize-repo', {
+        type: 'profile-summary',
+        profileData: {
+          user: {
+            login: user.login,
+            name: user.name,
+            bio: user.bio,
+            public_repos: user.public_repos,
+            followers: user.followers,
+          },
+          repositories: repositories.map(r => ({
+            name: r.name,
+            description: r.description,
+            language: r.language,
+            stargazers_count: r.stargazers_count,
+            topics: r.topics,
+          }))
         }
       });
-
-      if (error) throw error;
       setProfileSummary(data.summary);
     } catch (err) {
       console.error('Failed to generate profile summary:', err);
-      toast.error('Failed to generate profile summary');
+      toast.error(readBackendError(err));
     } finally {
       setLoadingSummary(false);
     }

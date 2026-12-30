@@ -1,51 +1,46 @@
-import { supabase } from '@/integrations/supabase/client';
 import { LocalBackendError, runLocally } from './localBackend';
 
 export interface BackendResult<T> {
   data: T;
-  /** true when the backend was unreachable and the browser did the work */
+  /** true when the browser did the work because the server could not */
   local: boolean;
 }
 
-/**
- * No answer at all (network or DNS failure), or a gateway answering for a function that is not running.
- * An error the function itself returned as JSON (404, 429, a 502 from GitHub) is a real answer and is not retried here.
- */
-export async function isUnreachable(error: unknown): Promise<boolean> {
-  const e = error as { name?: string; context?: unknown };
-  if (e?.name === 'FunctionsFetchError' || e?.name === 'FunctionsRelayError') return true;
-  const res = e?.context;
-  if (!(res instanceof Response) || res.status < 500) return false;
-  try {
-    const body = await res.clone().json();
-    return typeof body?.error !== 'string';
-  } catch {
-    return true;
-  }
-}
+/** An error the server described in words a visitor can read. */
+class ServerError extends Error {}
 
-let offline = false; // once the backend is known to be down, do not wait for it again on every click
+/**
+ * Should the browser try instead? Yes when there was no usable answer, the server has no AI key, or GitHub has rate
+ * limited the server (the visitor has a separate allowance). Other errors, such as 404, are real answers.
+ */
+export function shouldRunLocally(status: number, body: unknown): boolean {
+  const b = body as { error?: unknown; code?: unknown } | null;
+  if (typeof b !== 'object' || b === null) return true;
+  if (status < 400) return false;
+  return typeof b.error !== 'string' || b.code === 'ai_unconfigured' || b.code === 'rate_limited';
+}
 
 export async function invokeBackend<T>(name: string, body: Record<string, unknown>): Promise<BackendResult<T>> {
-  if (!offline) {
-    const { data, error } = await supabase.functions.invoke(name, { body });
-    if (!error) return { data: data as T, local: false };
-    if (!(await isUnreachable(error))) throw error;
-    offline = true;
+  let status = 0;
+  let answer: unknown = null;
+  try {
+    const res = await fetch(`/api/${name}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(60_000),
+    });
+    status = res.status;
+    answer = await res.json();
+  } catch {
+    // no server, or an answer that is not JSON (the dev server returns the page itself)
   }
-  return { data: (await runLocally(name, body)) as T, local: true };
+  if (shouldRunLocally(status, answer)) return { data: (await runLocally(name, body)) as T, local: true };
+  if (status >= 400) throw new ServerError((answer as { error: string }).error);
+  return { data: answer as T, local: false };
 }
 
-export async function readBackendError(error: unknown): Promise<string> {
-  if (error instanceof LocalBackendError) return error.message;
-  const ctx = (error as { context?: Response })?.context;
-  if (ctx && typeof ctx.json === 'function') {
-    try {
-      const body = await ctx.json();
-      if (typeof body?.error === 'string') return body.error;
-    } catch {
-      /* fall through */
-    }
-  }
+export function readBackendError(error: unknown): string {
+  if (error instanceof ServerError || error instanceof LocalBackendError) return error.message;
   return 'Could not reach GitHub. Check your connection and try again.';
 }

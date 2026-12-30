@@ -24,6 +24,34 @@ type FetchFn = (url: string, init?: { headers?: Record<string, string> }) => Pro
 
 const API = 'https://api.github.com';
 
+/**
+ * GitHub allows 60 API calls an hour per network without a token, and a shared network runs out quickly. jsDelivr's
+ * public mirror lists the same files without that limit. It does not say which branch is the default, so the usual names
+ * are tried, and it can be some hours behind. `commitSha` is then the branch name, which GitHub's raw file host accepts.
+ */
+async function ingestFromMirror(ref: RepoRef, branches: string[], doFetch: FetchFn): Promise<IngestResult | null> {
+  for (const branch of branches) {
+    try {
+      const name = `${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}@${encodeURIComponent(branch)}`;
+      const res = await doFetch(`https://data.jsdelivr.com/v1/packages/gh/${name}?structure=flat`);
+      if (!res.ok) continue;
+      const body = await res.json();
+      if (!Array.isArray(body?.files)) continue;
+      const sel = selectFiles(body.files.map((f: { name: string; size?: number; hash: string }) => (
+        { path: String(f.name).replace(/^\//, ''), type: 'blob' as const, size: f.size, sha: f.hash }
+      )));
+      if (sel.error) return null;
+      return {
+        ok: true, repoId: repoId(ref), defaultBranch: branch, commitSha: branch,
+        htmlUrl: `https://github.com/${ref.owner}/${ref.repo}`, files: sel.files, skipped: sel.skipped, totalBytes: sel.totalBytes,
+      };
+    } catch {
+      // try the next name; the caller still has GitHub's own error to report
+    }
+  }
+  return null;
+}
+
 const fail = (code: IngestErrorCode, message: string, resetAt?: number): IngestResult => ({ ok: false, code, message, resetAt });
 
 function rateLimit(res: Response): IngestResult | null {
@@ -51,7 +79,7 @@ async function ingestUncached(ref: RepoRef, doFetch: FetchFn, token?: string): P
 
   const metaRes = await doFetch(base, { headers });
   const limited = rateLimit(metaRes);
-  if (limited) return limited;
+  if (limited) return (await ingestFromMirror(ref, ['main', 'master'], doFetch)) ?? limited;
   if (metaRes.status === 404) return fail('not_found', 'Repository not found or not public.');
   if (!metaRes.ok) return fail('upstream_error', 'GitHub returned an unexpected error.');
   const meta = await metaRes.json();
@@ -60,7 +88,7 @@ async function ingestUncached(ref: RepoRef, doFetch: FetchFn, token?: string): P
 
   const treeRes = await doFetch(`${base}/git/trees/${encodeURIComponent(meta.default_branch)}?recursive=1`, { headers });
   const limited2 = rateLimit(treeRes);
-  if (limited2) return limited2;
+  if (limited2) return (await ingestFromMirror(ref, [meta.default_branch], doFetch)) ?? limited2;
   if (treeRes.status === 404 || treeRes.status === 409) return fail('not_found', 'Repository has no readable default branch (empty?).');
   if (!treeRes.ok) return fail('upstream_error', 'GitHub returned an unexpected error.');
   const tree = await treeRes.json();

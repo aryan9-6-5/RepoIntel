@@ -19,9 +19,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc -p tsconfig.app.json --noEmit
+      - run: npx tsc -p api/tsconfig.json --noEmit
       - run: npm run lint
       - run: npm test
       - run: npm run build
-        env:
-          VITE_SUPABASE_URL: https://example.supabase.co
-          VITE_SUPABASE_PUBLISHABLE_KEY: placeholder

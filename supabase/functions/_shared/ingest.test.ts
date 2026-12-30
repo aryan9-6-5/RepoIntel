@@ -43,6 +43,15 @@ describe('ingestRepo', () => {
     const trunc = mockFetch({ '/repos/Acme/Tool': res(200, meta), '/git/trees/main?recursive=1': res(200, { sha: 'x', truncated: true, tree: [] }) });
     expect(await ingestRepo(ref, trunc.fn)).toMatchObject({ ok: false, code: 'repo_too_large' });
   });
+  it('lists files from the public mirror when GitHub rate limits this network', async () => {
+    const { fn } = mockFetch({
+      '/repos/Acme/Tool': res(403, {}),
+      '/gh/Acme/Tool@master?structure=flat': res(200, { files: [{ name: '/src/a.ts', size: 5, hash: 'h' }, { name: '/logo.png', size: 5, hash: 'h' }] }),
+    });
+    const r = await ingestRepo(ref, fn);
+    expect(r).toMatchObject({ ok: true, defaultBranch: 'master', commitSha: 'master' });
+    if (r.ok) expect(r.files.map((f) => f.path)).toEqual(['src/a.ts']);
+  });
   it('rejects oversized repos from metadata before fetching the tree', async () => {
     const { fn, calls } = mockFetch({ '/repos/Acme/Tool': res(200, { ...meta, size: 10_000_000 }) });
     expect(await ingestRepo(ref, fn)).toMatchObject({ ok: false, code: 'repo_too_large' });

@@ -54,6 +54,9 @@ interface IngestSuccess {
   totalBytes: number;
 }
 
+/** a branch name stands in for the commit when the file list came from the mirror */
+const isSha = (ref: string) => /^[0-9a-f]{40}$/.test(ref);
+
 export default function CodeAnalysis({ repo, onClose }: { repo: string; onClose: () => void }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +69,8 @@ export default function CodeAnalysis({ repo, onClose }: { repo: string; onClose:
 
   const invoke = async <T,>(name: string, body: Record<string, unknown>): Promise<T> => {
     const { data, local } = await invokeBackend<T>(name, body);
-    setOffline(local);
+    const usesAi = name !== 'repo-ingest' && (name !== 'repo-overview' || !!body.summary);
+    if (usesAi) setOffline(local);
     return data;
   };
 
@@ -78,7 +82,7 @@ export default function CodeAnalysis({ repo, onClose }: { repo: string; onClose:
     try {
       setAnswer(await invoke<Answer>('repo-query', { repo, query: question, ask: true }));
     } catch (err) {
-      setError(await readBackendError(err));
+      setError(readBackendError(err));
     } finally {
       setAsking(false);
     }
@@ -94,7 +98,7 @@ export default function CodeAnalysis({ repo, onClose }: { repo: string; onClose:
     try {
       return await invoke<T>(name, body);
     } catch (err) {
-      setError(await readBackendError(err));
+      setError(readBackendError(err));
       return null;
     } finally {
       setBusy(null);
@@ -145,7 +149,7 @@ export default function CodeAnalysis({ repo, onClose }: { repo: string; onClose:
       setHl(null);
       void loadOverview(false, targetRepo);
     } catch (err) {
-      setError(await readBackendError(err));
+      setError(readBackendError(err));
     } finally {
       setLoading(false);
     }
@@ -223,7 +227,7 @@ export default function CodeAnalysis({ repo, onClose }: { repo: string; onClose:
           {answer && (
             <div className="space-y-3 rounded-lg border border-border bg-card p-4 text-sm">
               <MarkdownContent content={answer.answer} />
-              {answer.commitSha !== result.commitSha && (
+              {answer.commitSha !== result.commitSha && isSha(answer.commitSha) && isSha(result.commitSha) && (
                 <p role="status" className="text-xs text-amber-700 dark:text-amber-500">The repository changed since you imported it: this answer uses the newer commit {answer.commitSha.slice(0, 7)} (imported {result.commitSha.slice(0, 7)}). Re-import to refresh the file list.</p>
               )}
               <div className="flex flex-wrap gap-2">
@@ -331,7 +335,7 @@ export default function CodeAnalysis({ repo, onClose }: { repo: string; onClose:
                   <h3 className="font-semibold text-foreground">Findings in <span className="font-mono text-xs">{analysis.path}</span></h3>
                   {analysis.llmStatus !== 'ok' && (
                     <p role="status" className="text-xs text-amber-700 dark:text-amber-500">
-                      {analysis.llmStatus === 'error_429' ? 'AI analysis was rate limited by the free tier; only pattern checks ran. Try again in a minute.' : analysis.llmStatus === 'offline' ? 'The AI service is offline; only pattern checks ran.' : `AI analysis did not run (${analysis.llmStatus}); only pattern checks ran.`}
+                      {analysis.llmStatus === 'error_429' ? 'AI analysis was rate limited by the free tier; only pattern checks ran. Try again in a minute.' : analysis.llmStatus === 'offline' || analysis.llmStatus === 'skipped' ? 'The AI service is offline; only pattern checks ran.' : `AI analysis did not run (${analysis.llmStatus}); only pattern checks ran.`}
                     </p>
                   )}
                   {analysis.findings.length === 0 && <p className="text-muted-foreground">No findings{analysis.llmStatus === 'ok' ? '' : ' from the checks that ran'}. This is not proof the file is bug-free.</p>}

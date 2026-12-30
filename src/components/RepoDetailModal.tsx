@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useState, useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { invokeBackend, readBackendError } from '@/lib/backend';
 import { toast } from 'sonner';
 
 interface RepoDetailModalProps {
@@ -44,27 +44,23 @@ export function RepoDetailModal({ repo, open, onClose, onAnalyze }: RepoDetailMo
     
     setLoadingSummary(true);
     try {
-      const { data, error } = await supabase.functions.invoke('summarize-repo', {
-        body: {
-          type: 'repo-summary',
-          repoData: {
-            name: repo.name,
-            description: repo.description,
-            language: repo.language,
-            stargazers_count: repo.stargazers_count,
-            forks_count: repo.forks_count,
-            topics: repo.topics,
-            license: repo.license,
-            updated_at: repo.updated_at,
-          }
+      const { data } = await invokeBackend<{ summary: string }>('summarize-repo', {
+        type: 'repo-summary',
+        repoData: {
+          name: repo.name,
+          description: repo.description,
+          language: repo.language,
+          stargazers_count: repo.stargazers_count,
+          forks_count: repo.forks_count,
+          topics: repo.topics,
+          license: repo.license,
+          updated_at: repo.updated_at,
         }
       });
-
-      if (error) throw error;
       setAiSummary(data.summary);
     } catch (err) {
       console.error('Failed to generate summary:', err);
-      toast.error('Failed to generate AI summary');
+      toast.error(readBackendError(err));
     } finally {
       setLoadingSummary(false);
     }
