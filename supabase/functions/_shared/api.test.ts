@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { POST } from '../../api/[name]';
+import { POST } from '../../../api/[name].ts';
 
 const post = (name: string, body: unknown, headers: Record<string, string> = {}) =>
   POST(new Request(`https://site.test/api/${name}`, { method: 'POST', body: JSON.stringify(body), headers }));
